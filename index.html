@@ -1,0 +1,151 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="祭典太鼓" />
+  <meta name="theme-color" content="#1a0b16" />
+  <title>祭典太鼓 — Taiko Web</title>
+  <link rel="manifest" href="./manifest.webmanifest" />
+  <link rel="icon" href="./icon.svg" type="image/svg+xml" />
+  <link rel="apple-touch-icon" href="./icon.svg" />
+  <link rel="stylesheet" href="./style.css" />
+</head>
+<body>
+  <div class="app">
+    <!-- Top Header -->
+    <header class="top-bar">
+      <div class="song-badge">
+        <span class="lantern" aria-hidden="true">🏮</span>
+        <div class="song-meta">
+          <h1 id="hudSongTitle">祭典太鼓</h1>
+          <span id="hudSongSub" class="sub">TAIKO MATSURI</span>
+        </div>
+      </div>
+
+      <div class="top-actions">
+        <button id="btnMusic" class="icon-btn active" type="button" aria-label="音樂開關" title="音樂開關">🎵</button>
+        <button id="btnSfx" class="icon-btn active" type="button" aria-label="鼓聲開關" title="鼓聲開關">🥁</button>
+        <button id="btnMenu" class="icon-btn" type="button" aria-label="選歌 / 暫停" title="選歌 / 暫停">☰</button>
+      </div>
+    </header>
+
+    <!-- Score + Soul Gauge -->
+    <section class="status-strip">
+      <div class="score-block">
+        <span class="label">SCORE</span>
+        <strong id="scoreVal">0</strong>
+      </div>
+
+      <div class="soul-wrap">
+        <div class="soul-top">
+          <span class="label">魂 GAUGE</span>
+          <span id="clearBadge" class="clear-badge">CLEAR 80%</span>
+        </div>
+        <div class="soul-track">
+          <div id="soulFill" class="soul-fill"></div>
+          <div class="soul-mark" title="過關線 80%"></div>
+        </div>
+      </div>
+
+      <div id="soulOrb" class="soul-orb">魂</div>
+    </section>
+
+    <!-- Rhythm Lane Canvas -->
+    <section class="lane-section">
+      <div id="laneFrame" class="lane-frame">
+        <canvas id="laneCanvas" width="440" height="170"></canvas>
+      </div>
+    </section>
+
+    <!-- Giant Interactive Multi-Touch Drum Pad -->
+    <section class="drum-section">
+      <div id="drumPadWrap" class="drum-pad-wrap">
+        <canvas id="drumCanvas" width="380" height="320"></canvas>
+      </div>
+      <div class="pad-hints">
+        <span><i class="dot red"></i> 敲中央鼓面 = 咚 (F / J)</span>
+        <span><i class="dot blue"></i> 敲外側鼓邊 = 咔 (D / K)</span>
+        <span id="gamepadTag" class="pad-tag hidden">🎮 搖桿已連線</span>
+      </div>
+    </section>
+  </div>
+
+  <!-- Song Select / Menu Modal -->
+  <div id="menuModal" class="modal visible" role="dialog" aria-modal="true">
+    <div class="modal-card">
+      <div class="modal-hero">
+        <div class="hero-emoji" aria-hidden="true">🥁🏮🎇</div>
+        <h2>祭典太鼓</h2>
+        <p class="hero-sub">支援 iPhone 雙指大太鼓・鍵盤・USB 搖桿</p>
+      </div>
+
+      <!-- Song List -->
+      <div class="section-label">選擇曲目</div>
+      <div id="songList" class="song-list"></div>
+
+      <!-- Custom MP3 Upload -->
+      <div class="custom-mp3-box">
+        <label class="mp3-btn" for="mp3Input">
+          <span>📂 匯入自己的音樂（MP3 / M4A / WAV）</span>
+        </label>
+        <input id="mp3Input" type="file" accept="audio/*" class="hidden" />
+        <div id="mp3Status" class="mp3-status">本機自動偵測鼓點打譜，檔案不會上傳</div>
+      </div>
+
+      <!-- Difficulty Selector -->
+      <div class="section-label">選擇難度</div>
+      <div id="diffRow" class="diff-row">
+        <button class="diff-btn" type="button" data-diff="easy">🌸 梅<small>簡單</small></button>
+        <button class="diff-btn active" type="button" data-diff="normal">🎋 竹<small>普通</small></button>
+        <button class="diff-btn" type="button" data-diff="hard">🌲 松<small>困難</small></button>
+        <button class="diff-btn" type="button" data-diff="oni">👹 鬼<small>魔鬼</small></button>
+      </div>
+
+      <!-- Bluetooth / Audio Offset Calibration -->
+      <div class="offset-row">
+        <label for="offsetSlider">音畫延遲微調（藍牙耳機適用）</label>
+        <div class="offset-ctrl">
+          <input id="offsetSlider" type="range" min="-150" max="150" step="10" value="0" />
+          <span id="offsetVal">0 ms</span>
+        </div>
+      </div>
+
+      <button id="btnStartSong" class="primary-btn" type="button">開始演奏！</button>
+    </div>
+  </div>
+
+  <!-- Result Modal -->
+  <div id="resultModal" class="modal" role="dialog" aria-modal="true">
+    <div class="modal-card result-card">
+      <div id="resRank" class="rank-badge">S</div>
+      <h2 id="resBanner">演奏成功！</h2>
+      <p id="resSongInfo" class="res-song-info">祭典花火・竹（普通）</p>
+
+      <div class="res-score-big">
+        <span>FINAL SCORE</span>
+        <strong id="resScore">0</strong>
+      </div>
+
+      <div class="res-grid">
+        <div class="res-cell good"><span>良</span><strong id="resGood">0</strong></div>
+        <div class="res-cell ok"><span>可</span><strong id="resOk">0</strong></div>
+        <div class="res-cell miss"><span>不可</span><strong id="resMiss">0</strong></div>
+        <div class="res-cell combo"><span>最大連段</span><strong id="resCombo">0</strong></div>
+      </div>
+
+      <div class="res-actions">
+        <button id="btnRetry" class="primary-btn" type="button">再打一次</button>
+        <button id="btnBackMenu" class="secondary-btn" type="button">返回選歌</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="./songs.js"></script>
+  <script src="./audio.js"></script>
+  <script src="./game.js"></script>
+</body>
+</html>
