@@ -184,6 +184,7 @@
   }
 
   function startSelectedSong() {
+    window.scrollTo(0, 0);
     audio.unlock();
     menuModal.classList.remove('visible');
     resultModal.classList.remove('visible');
@@ -944,12 +945,10 @@
 
   /* ==================== Multi-Touch & Keyboard Input ==================== */
 
-  drumCanvas.addEventListener('pointerdown', (e) => {
-    e.preventDefault();
-    audio.unlock();
+  function handleDrumPoint(clientX, clientY) {
     const rect = drumCanvas.getBoundingClientRect();
-    const x = e.clientX - rect.left;
-    const y = e.clientY - rect.top;
+    const x = clientX - rect.left;
+    const y = clientY - rect.top;
     const { cx, cy, skinR } = getDrumMetrics();
 
     const dist = Math.hypot(x - cx, y - cy);
@@ -960,9 +959,44 @@
     } else {
       triggerDrumHit('ka', side);
     }
-  });
+  }
+
+  // Native multi-touch for iPhone/iPad: blocks Safari scroll/zoom/bounce completely with 0ms latency!
+  drumCanvas.addEventListener('touchstart', (e) => {
+    e.preventDefault();
+    audio.unlock();
+    for (let i = 0; i < e.changedTouches.length; i++) {
+      const t = e.changedTouches[i];
+      handleDrumPoint(t.clientX, t.clientY);
+    }
+  }, { passive: false });
 
   drumCanvas.addEventListener('touchmove', (e) => e.preventDefault(), { passive: false });
+  drumCanvas.addEventListener('touchend', (e) => e.preventDefault(), { passive: false });
+
+  // Desktop mouse / stylus (ignore touch here since touchstart already handled it cleanly)
+  drumCanvas.addEventListener('pointerdown', (e) => {
+    if (e.pointerType === 'touch') return;
+    e.preventDefault();
+    audio.unlock();
+    handleDrumPoint(e.clientX, e.clientY);
+  });
+
+  // Global iOS Safari anti-scroll / anti-zoom lock during gameplay
+  document.addEventListener('touchmove', (e) => {
+    if (state === 'playing' || !e.target.closest('.modal-card')) {
+      e.preventDefault();
+    }
+  }, { passive: false });
+
+  document.addEventListener('gesturestart', (e) => e.preventDefault(), { passive: false });
+  document.addEventListener('gesturechange', (e) => e.preventDefault(), { passive: false });
+
+  window.addEventListener('scroll', () => {
+    if (window.scrollY !== 0 || window.scrollX !== 0) {
+      window.scrollTo(0, 0);
+    }
+  });
 
   window.addEventListener('keydown', (e) => {
     if (e.repeat) return;
@@ -1063,14 +1097,18 @@
     new ResizeObserver(resizeCanvases).observe(laneCanvas.parentElement);
   }
 
-  let last = performance.now();
+  let last = null;
   function loop(now) {
-    const dt = Math.min(0.05, (now - last) / 1000);
+    requestAnimationFrame(loop);
+    if (last === null) {
+      last = now;
+      return;
+    }
+    const dt = Math.max(0, Math.min(0.05, (now - last) / 1000));
     last = now;
     update(dt);
     renderLane();
     renderDrum();
-    requestAnimationFrame(loop);
   }
 
   requestAnimationFrame(loop);
